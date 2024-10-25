@@ -1,15 +1,15 @@
 name: daytona logs
-synopsis: View logs for a workspace/project
-usage: daytona logs [WORKSPACE] [PROJECT_NAME] [flags]
+synopsis: View logs for a target/project
+usage: daytona logs [TARGET] [PROJECT_NAME] [flags]
 options:
     - name: follow
       shorthand: f
       default_value: "false"
       usage: Follow logs
-    - name: workspace
+    - name: target
       shorthand: w
       default_value: "false"
-      usage: View workspace logs
+      usage: View target logs
 inherited_options:
     - name: help
       default_value: "false"

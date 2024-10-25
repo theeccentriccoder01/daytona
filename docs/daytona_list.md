@@ -1,6 +1,6 @@
 ## daytona list
 
-List workspaces
+List targets
 
 ```
 daytona list [flags]

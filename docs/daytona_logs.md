@@ -1,16 +1,16 @@
 ## daytona logs
 
-View logs for a workspace/project
+View logs for a target/project
 
 ```
-daytona logs [WORKSPACE] [PROJECT_NAME] [flags]
+daytona logs [TARGET] [PROJECT_NAME] [flags]
 ```
 
 ### Options
 
 ```
-  -f, --follow      Follow logs
-  -w, --workspace   View workspace logs
+  -f, --follow   Follow logs
+  -w, --target   View target logs
 ```
 
 ### Options inherited from parent commands

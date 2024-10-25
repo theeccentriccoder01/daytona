@@ -1,5 +1,5 @@
 name: daytona list
-synopsis: List workspaces
+synopsis: List targets
 usage: daytona list [flags]
 options:
     - name: format
