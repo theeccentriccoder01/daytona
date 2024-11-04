@@ -3,7 +3,7 @@
 
 package dto
 
-import "github.com/daytonaio/daytona/pkg/target/workspace"
+import "github.com/daytonaio/daytona/pkg/workspace"
 
 type SetWorkspaceState struct {
 	Uptime    uint64               `json:"uptime" validate:"required"`
