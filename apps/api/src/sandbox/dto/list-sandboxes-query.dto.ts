@@ -4,7 +4,7 @@
  */
 
 import { ApiProperty, ApiSchema } from '@nestjs/swagger'
-import { IsBoolean, IsInt, IsOptional, IsString, IsArray, IsEnum, IsDate, Min } from 'class-validator'
+import { IsBoolean, IsOptional, IsString, IsArray, IsEnum } from 'class-validator'
 import { Type } from 'class-transformer'
 import { SandboxState } from '../enums/sandbox-state.enum'
 import { ToArray } from '../../common/decorators/to-array.decorator'
@@ -12,12 +12,7 @@ import { PageNumber } from '../../common/decorators/page-number.decorator'
 import { PageLimit } from '../../common/decorators/page-limit.decorator'
 
 export enum SandboxSortField {
-  ID = 'id',
-  NAME = 'name',
-  STATE = 'state',
-  SNAPSHOT = 'snapshot',
-  REGION = 'region',
-  UPDATED_AT = 'updatedAt',
+  LAST_ACTIVITY_AT = 'lastActivityAt',
   CREATED_AT = 'createdAt',
 }
 
@@ -29,7 +24,7 @@ export enum SandboxSortDirection {
 export const DEFAULT_SANDBOX_SORT_FIELD = SandboxSortField.CREATED_AT
 export const DEFAULT_SANDBOX_SORT_DIRECTION = SandboxSortDirection.DESC
 
-const VALID_QUERY_STATES = Object.values(SandboxState).filter((state) => state !== SandboxState.DESTROYED)
+export const VALID_QUERY_STATES = Object.values(SandboxState).filter((state) => state !== SandboxState.DESTROYED)
 
 @ApiSchema({ name: 'ListSandboxesQuery' })
 export class ListSandboxesQueryDto {
@@ -38,17 +33,6 @@ export class ListSandboxesQueryDto {
 
   @PageLimit(100)
   limit = 100
-
-  @ApiProperty({
-    name: 'id',
-    description: 'Filter by partial ID match',
-    required: false,
-    type: String,
-    example: 'abc123',
-  })
-  @IsOptional()
-  @IsString()
-  id?: string
 
   @ApiProperty({
     name: 'name',
@@ -60,17 +44,6 @@ export class ListSandboxesQueryDto {
   @IsOptional()
   @IsString()
   name?: string
-
-  @ApiProperty({
-    name: 'labels',
-    description: 'JSON encoded labels to filter by',
-    required: false,
-    type: String,
-    example: '{"label1": "value1", "label2": "value2"}',
-  })
-  @IsOptional()
-  @IsString()
-  labels?: string
 
   @ApiProperty({
     name: 'includeErroredDeleted',
@@ -99,134 +72,6 @@ export class ListSandboxesQueryDto {
     message: `each value must be one of the following values: ${VALID_QUERY_STATES.join(', ')}`,
   })
   states?: SandboxState[]
-
-  @ApiProperty({
-    name: 'snapshots',
-    description: 'List of snapshot names to filter by',
-    required: false,
-    type: [String],
-  })
-  @IsOptional()
-  @ToArray()
-  @IsArray()
-  @IsString({ each: true })
-  snapshots?: string[]
-
-  @ApiProperty({
-    name: 'regions',
-    description: 'List of regions to filter by',
-    required: false,
-    type: [String],
-  })
-  @IsOptional()
-  @ToArray()
-  @IsArray()
-  @IsString({ each: true })
-  regions?: string[]
-
-  @ApiProperty({
-    name: 'minCpu',
-    description: 'Minimum CPU',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  minCpu?: number
-
-  @ApiProperty({
-    name: 'maxCpu',
-    description: 'Maximum CPU',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  maxCpu?: number
-
-  @ApiProperty({
-    name: 'minMemoryGiB',
-    description: 'Minimum memory in GiB',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  minMemoryGiB?: number
-
-  @ApiProperty({
-    name: 'maxMemoryGiB',
-    description: 'Maximum memory in GiB',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  maxMemoryGiB?: number
-
-  @ApiProperty({
-    name: 'minDiskGiB',
-    description: 'Minimum disk space in GiB',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  minDiskGiB?: number
-
-  @ApiProperty({
-    name: 'maxDiskGiB',
-    description: 'Maximum disk space in GiB',
-    required: false,
-    type: Number,
-    minimum: 1,
-  })
-  @IsOptional()
-  @Type(() => Number)
-  @IsInt()
-  @Min(1)
-  maxDiskGiB?: number
-
-  @ApiProperty({
-    name: 'lastEventAfter',
-    description: 'Include items with last event after this timestamp',
-    required: false,
-    type: String,
-    format: 'date-time',
-    example: '2024-01-01T00:00:00Z',
-  })
-  @IsOptional()
-  @Type(() => Date)
-  @IsDate()
-  lastEventAfter?: Date
-
-  @ApiProperty({
-    name: 'lastEventBefore',
-    description: 'Include items with last event before this timestamp',
-    required: false,
-    type: String,
-    format: 'date-time',
-    example: '2024-12-31T23:59:59Z',
-  })
-  @IsOptional()
-  @Type(() => Date)
-  @IsDate()
-  lastEventBefore?: Date
 
   @ApiProperty({
     name: 'sort',
