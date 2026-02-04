@@ -20,7 +20,7 @@ import { Label } from '@/components/ui/label'
 
 interface DeleteOrganizationDialogProps {
   organizationName: string
-  onDeleteOrganization: () => Promise<boolean>
+  onDeleteOrganization: () => Promise<{ success: boolean; reasons: string[] }>
   loading: boolean
 }
 
@@ -31,12 +31,17 @@ export const DeleteOrganizationDialog: React.FC<DeleteOrganizationDialogProps> =
 }) => {
   const [open, setOpen] = useState(false)
   const [confirmName, setConfirmName] = useState('')
+  const [errorReasons, setErrorReasons] = useState<string[]>([])
 
   const handleDeleteOrganization = async () => {
-    const success = await onDeleteOrganization()
-    if (success) {
+    setErrorReasons([])
+    const result = await onDeleteOrganization()
+    if (result.success) {
       setOpen(false)
       setConfirmName('')
+      setErrorReasons([])
+    } else {
+      setErrorReasons(result.reasons)
     }
   }
 
@@ -47,6 +52,7 @@ export const DeleteOrganizationDialog: React.FC<DeleteOrganizationDialogProps> =
         setOpen(isOpen)
         if (!isOpen) {
           setConfirmName('')
+          setErrorReasons([])
         }
       }}
     >
@@ -62,6 +68,15 @@ export const DeleteOrganizationDialog: React.FC<DeleteOrganizationDialogProps> =
             This will permanently delete all associated data. This action cannot be undone.
           </DialogDescription>
         </DialogHeader>
+        {errorReasons.length > 0 && (
+          <div className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive-foreground">
+            <ul className="mt-2 list-disc space-y-1 pl-5">
+              {errorReasons.map((reason, index) => (
+                <li key={`${reason}-${index}`}>{reason}</li>
+              ))}
+            </ul>
+          </div>
+        )}
         <form
           id="delete-organization-form"
           className="space-y-6 overflow-y-auto px-1 pb-1"
