@@ -39,10 +39,10 @@ import java.lang.reflect.Field;
 public class Daytona implements AutoCloseable {
     public static final String CODE_TOOLBOX_LANGUAGE_LABEL = "code-toolbox-language";
 
+    public final SnapshotService snapshot;
     private final DaytonaConfig config;
     private final io.daytona.api.client.ApiClient apiClient;
     private final SandboxApi sandboxApi;
-    private final SnapshotService snapshot;
     private final VolumeService volume;
     private final ObjectMapper objectMapper = new ObjectMapper();
 

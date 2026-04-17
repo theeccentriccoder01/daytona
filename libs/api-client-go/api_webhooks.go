@@ -20,15 +20,14 @@ import (
 	"strings"
 )
 
-
 type WebhooksAPI interface {
 
 	/*
-	WebhookControllerGetAppPortalAccess Get Svix Consumer App Portal access for an organization
+		WebhookControllerGetAppPortalAccess Get Svix Consumer App Portal access for an organization
 
-	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param organizationId
-	@return WebhooksAPIWebhookControllerGetAppPortalAccessRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param organizationId
+		@return WebhooksAPIWebhookControllerGetAppPortalAccessRequest
 	*/
 	WebhookControllerGetAppPortalAccess(ctx context.Context, organizationId string) WebhooksAPIWebhookControllerGetAppPortalAccessRequest
 
@@ -37,11 +36,11 @@ type WebhooksAPI interface {
 	WebhookControllerGetAppPortalAccessExecute(r WebhooksAPIWebhookControllerGetAppPortalAccessRequest) (*WebhookAppPortalAccess, *http.Response, error)
 
 	/*
-	WebhookControllerGetInitializationStatus Get webhook initialization status for an organization
+		WebhookControllerGetInitializationStatus Get webhook initialization status for an organization
 
-	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
-	@param organizationId
-	@return WebhooksAPIWebhookControllerGetInitializationStatusRequest
+		@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+		@param organizationId
+		@return WebhooksAPIWebhookControllerGetInitializationStatusRequest
 	*/
 	WebhookControllerGetInitializationStatus(ctx context.Context, organizationId string) WebhooksAPIWebhookControllerGetInitializationStatusRequest
 
@@ -54,9 +53,9 @@ type WebhooksAPI interface {
 type WebhooksAPIService service
 
 type WebhooksAPIWebhookControllerGetAppPortalAccessRequest struct {
-	ctx context.Context
-	ApiService WebhooksAPI
-	organizationId string
+	ctx                    context.Context
+	ApiService             WebhooksAPI
+	organizationId         string
 	xDaytonaOrganizationID *string
 }
 
@@ -73,26 +72,27 @@ func (r WebhooksAPIWebhookControllerGetAppPortalAccessRequest) Execute() (*Webho
 /*
 WebhookControllerGetAppPortalAccess Get Svix Consumer App Portal access for an organization
 
- @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @param organizationId
- @return WebhooksAPIWebhookControllerGetAppPortalAccessRequest
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param organizationId
+	@return WebhooksAPIWebhookControllerGetAppPortalAccessRequest
 */
 func (a *WebhooksAPIService) WebhookControllerGetAppPortalAccess(ctx context.Context, organizationId string) WebhooksAPIWebhookControllerGetAppPortalAccessRequest {
 	return WebhooksAPIWebhookControllerGetAppPortalAccessRequest{
-		ApiService: a,
-		ctx: ctx,
+		ApiService:     a,
+		ctx:            ctx,
 		organizationId: organizationId,
 	}
 }
 
 // Execute executes the request
-//  @return WebhookAppPortalAccess
+//
+//	@return WebhookAppPortalAccess
 func (a *WebhooksAPIService) WebhookControllerGetAppPortalAccessExecute(r WebhooksAPIWebhookControllerGetAppPortalAccessRequest) (*WebhookAppPortalAccess, *http.Response, error) {
 	var (
-		localVarHTTPMethod   = http.MethodPost
-		localVarPostBody     interface{}
-		formFiles            []formFile
-		localVarReturnValue  *WebhookAppPortalAccess
+		localVarHTTPMethod  = http.MethodPost
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *WebhookAppPortalAccess
 	)
 
 	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WebhooksAPIService.WebhookControllerGetAppPortalAccess")
@@ -165,9 +165,9 @@ func (a *WebhooksAPIService) WebhookControllerGetAppPortalAccessExecute(r Webhoo
 }
 
 type WebhooksAPIWebhookControllerGetInitializationStatusRequest struct {
-	ctx context.Context
-	ApiService WebhooksAPI
-	organizationId string
+	ctx                    context.Context
+	ApiService             WebhooksAPI
+	organizationId         string
 	xDaytonaOrganizationID *string
 }
 
@@ -184,26 +184,27 @@ func (r WebhooksAPIWebhookControllerGetInitializationStatusRequest) Execute() (*
 /*
 WebhookControllerGetInitializationStatus Get webhook initialization status for an organization
 
- @param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
- @param organizationId
- @return WebhooksAPIWebhookControllerGetInitializationStatusRequest
+	@param ctx context.Context - for authentication, logging, cancellation, deadlines, tracing, etc. Passed from http.Request or context.Background().
+	@param organizationId
+	@return WebhooksAPIWebhookControllerGetInitializationStatusRequest
 */
 func (a *WebhooksAPIService) WebhookControllerGetInitializationStatus(ctx context.Context, organizationId string) WebhooksAPIWebhookControllerGetInitializationStatusRequest {
 	return WebhooksAPIWebhookControllerGetInitializationStatusRequest{
-		ApiService: a,
-		ctx: ctx,
+		ApiService:     a,
+		ctx:            ctx,
 		organizationId: organizationId,
 	}
 }
 
 // Execute executes the request
-//  @return WebhookInitializationStatus
+//
+//	@return WebhookInitializationStatus
 func (a *WebhooksAPIService) WebhookControllerGetInitializationStatusExecute(r WebhooksAPIWebhookControllerGetInitializationStatusRequest) (*WebhookInitializationStatus, *http.Response, error) {
 	var (
-		localVarHTTPMethod   = http.MethodGet
-		localVarPostBody     interface{}
-		formFiles            []formFile
-		localVarReturnValue  *WebhookInitializationStatus
+		localVarHTTPMethod  = http.MethodGet
+		localVarPostBody    interface{}
+		formFiles           []formFile
+		localVarReturnValue *WebhookInitializationStatus
 	)
 
 	localBasePath, err := a.client.cfg.ServerURLWithContext(r.ctx, "WebhooksAPIService.WebhookControllerGetInitializationStatus")

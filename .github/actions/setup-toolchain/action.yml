@@ -26,6 +26,9 @@ inputs:
   install-swag:
     description: Install swag CLI
     default: 'true'
+  install-goimports:
+    description: Install goimports (Go import formatting)
+    default: 'true'
   run-yarn-install:
     description: Run yarn install --immutable
     default: 'true'
@@ -105,6 +108,11 @@ runs:
       if: inputs.install-swag == 'true' && inputs.install-go == 'true'
       shell: bash
       run: go install github.com/swaggo/swag/cmd/swag@v1.16.4
+
+    - name: Install goimports
+      if: inputs.install-goimports == 'true' && inputs.install-go == 'true'
+      shell: bash
+      run: go install golang.org/x/tools/cmd/goimports@latest
 
     - name: Get yarn cache directory
       if: inputs.run-yarn-install == 'true'

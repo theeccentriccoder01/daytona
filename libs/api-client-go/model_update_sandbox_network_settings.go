@@ -23,7 +23,7 @@ type UpdateSandboxNetworkSettings struct {
 	// Whether to block all network access for the sandbox
 	NetworkBlockAll *bool `json:"networkBlockAll,omitempty"`
 	// Comma-separated list of allowed CIDR network addresses for the sandbox
-	NetworkAllowList *string `json:"networkAllowList,omitempty"`
+	NetworkAllowList     *string `json:"networkAllowList,omitempty"`
 	AdditionalProperties map[string]interface{}
 }
 
@@ -111,7 +111,7 @@ func (o *UpdateSandboxNetworkSettings) SetNetworkAllowList(v string) {
 }
 
 func (o UpdateSandboxNetworkSettings) MarshalJSON() ([]byte, error) {
-	toSerialize,err := o.ToMap()
+	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
 	}
@@ -191,5 +191,3 @@ func (v *NullableUpdateSandboxNetworkSettings) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }
-
-

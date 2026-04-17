@@ -12,7 +12,6 @@ package toolbox
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // Status the model 'Status'
@@ -20,14 +19,15 @@ type Status string
 
 // List of Status
 const (
-	STATUS_Unmodified Status = "Unmodified"
-	STATUS_Untracked Status = "Untracked"
-	STATUS_Modified Status = "Modified"
-	STATUS_Added Status = "Added"
-	STATUS_Deleted Status = "Deleted"
-	STATUS_Renamed Status = "Renamed"
-	STATUS_Copied Status = "Copied"
-	STATUS_UpdatedButUnmerged Status = "Updated but unmerged"
+	STATUS_Unmodified               Status = "Unmodified"
+	STATUS_Untracked                Status = "Untracked"
+	STATUS_Modified                 Status = "Modified"
+	STATUS_Added                    Status = "Added"
+	STATUS_Deleted                  Status = "Deleted"
+	STATUS_Renamed                  Status = "Renamed"
+	STATUS_Copied                   Status = "Copied"
+	STATUS_UpdatedButUnmerged       Status = "Updated but unmerged"
+	STATUS_UNKNOWN_DEFAULT_OPEN_API Status = "11184809"
 )
 
 // All allowed values of Status enum
@@ -40,6 +40,7 @@ var AllowedStatusEnumValues = []Status{
 	"Renamed",
 	"Copied",
 	"Updated but unmerged",
+	"11184809",
 }
 
 func (v *Status) UnmarshalJSON(src []byte) error {
@@ -56,7 +57,8 @@ func (v *Status) UnmarshalJSON(src []byte) error {
 		}
 	}
 
-	return fmt.Errorf("%+v is not a valid Status", value)
+	*v = STATUS_UNKNOWN_DEFAULT_OPEN_API
+	return nil
 }
 
 // NewStatusFromValue returns a pointer to a valid Status
@@ -66,7 +68,8 @@ func NewStatusFromValue(v string) (*Status, error) {
 	if ev.IsValid() {
 		return &ev, nil
 	} else {
-		return nil, fmt.Errorf("invalid value '%v' for Status: valid values are %v", v, AllowedStatusEnumValues)
+		enumValue := STATUS_UNKNOWN_DEFAULT_OPEN_API
+		return &enumValue, nil
 	}
 }
 
@@ -120,4 +123,3 @@ func (v *NullableStatus) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }
-

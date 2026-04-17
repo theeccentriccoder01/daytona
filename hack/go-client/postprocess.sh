@@ -30,4 +30,7 @@ EOF
 grep -q 'UserAgent:.*"[^"]*"' "$PROJECT_ROOT/configuration.go" || { echo "ERROR: UserAgent string not found in configuration.go" >&2; exit 1; }
 sed -i "s|UserAgent: *\"[^\"]*\"|UserAgent:        \"${CLIENT_NAME}/\" + ClientVersion|" "$PROJECT_ROOT/configuration.go"
 
+# Fix unused imports from custom enum templates (enumUnknownDefaultCase removes fmt usage)
+goimports -w "$PROJECT_ROOT"
+
 echo "Postprocessed Go client at $PROJECT_ROOT"

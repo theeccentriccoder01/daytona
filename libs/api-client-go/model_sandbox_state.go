@@ -13,7 +13,6 @@ package apiclient
 
 import (
 	"encoding/json"
-	"fmt"
 )
 
 // SandboxState The state of the sandbox
@@ -21,25 +20,26 @@ type SandboxState string
 
 // List of SandboxState
 const (
-	SANDBOXSTATE_CREATING SandboxState = "creating"
-	SANDBOXSTATE_RESTORING SandboxState = "restoring"
-	SANDBOXSTATE_DESTROYED SandboxState = "destroyed"
-	SANDBOXSTATE_DESTROYING SandboxState = "destroying"
-	SANDBOXSTATE_STARTED SandboxState = "started"
-	SANDBOXSTATE_STOPPED SandboxState = "stopped"
-	SANDBOXSTATE_STARTING SandboxState = "starting"
-	SANDBOXSTATE_STOPPING SandboxState = "stopping"
-	SANDBOXSTATE_ERROR SandboxState = "error"
-	SANDBOXSTATE_BUILD_FAILED SandboxState = "build_failed"
-	SANDBOXSTATE_PENDING_BUILD SandboxState = "pending_build"
-	SANDBOXSTATE_BUILDING_SNAPSHOT SandboxState = "building_snapshot"
-	SANDBOXSTATE_UNKNOWN SandboxState = "unknown"
-	SANDBOXSTATE_PULLING_SNAPSHOT SandboxState = "pulling_snapshot"
-	SANDBOXSTATE_ARCHIVED SandboxState = "archived"
-	SANDBOXSTATE_ARCHIVING SandboxState = "archiving"
-	SANDBOXSTATE_RESIZING SandboxState = "resizing"
-	SANDBOXSTATE_SNAPSHOTTING SandboxState = "snapshotting"
-	SANDBOXSTATE_FORKING SandboxState = "forking"
+	SANDBOXSTATE_CREATING                 SandboxState = "creating"
+	SANDBOXSTATE_RESTORING                SandboxState = "restoring"
+	SANDBOXSTATE_DESTROYED                SandboxState = "destroyed"
+	SANDBOXSTATE_DESTROYING               SandboxState = "destroying"
+	SANDBOXSTATE_STARTED                  SandboxState = "started"
+	SANDBOXSTATE_STOPPED                  SandboxState = "stopped"
+	SANDBOXSTATE_STARTING                 SandboxState = "starting"
+	SANDBOXSTATE_STOPPING                 SandboxState = "stopping"
+	SANDBOXSTATE_ERROR                    SandboxState = "error"
+	SANDBOXSTATE_BUILD_FAILED             SandboxState = "build_failed"
+	SANDBOXSTATE_PENDING_BUILD            SandboxState = "pending_build"
+	SANDBOXSTATE_BUILDING_SNAPSHOT        SandboxState = "building_snapshot"
+	SANDBOXSTATE_UNKNOWN                  SandboxState = "unknown"
+	SANDBOXSTATE_PULLING_SNAPSHOT         SandboxState = "pulling_snapshot"
+	SANDBOXSTATE_ARCHIVED                 SandboxState = "archived"
+	SANDBOXSTATE_ARCHIVING                SandboxState = "archiving"
+	SANDBOXSTATE_RESIZING                 SandboxState = "resizing"
+	SANDBOXSTATE_SNAPSHOTTING             SandboxState = "snapshotting"
+	SANDBOXSTATE_FORKING                  SandboxState = "forking"
+	SANDBOXSTATE_UNKNOWN_DEFAULT_OPEN_API SandboxState = "11184809"
 )
 
 // All allowed values of SandboxState enum
@@ -63,6 +63,7 @@ var AllowedSandboxStateEnumValues = []SandboxState{
 	"resizing",
 	"snapshotting",
 	"forking",
+	"11184809",
 }
 
 func (v *SandboxState) UnmarshalJSON(src []byte) error {
@@ -79,7 +80,8 @@ func (v *SandboxState) UnmarshalJSON(src []byte) error {
 		}
 	}
 
-	return fmt.Errorf("%+v is not a valid SandboxState", value)
+	*v = SANDBOXSTATE_UNKNOWN_DEFAULT_OPEN_API
+	return nil
 }
 
 // NewSandboxStateFromValue returns a pointer to a valid SandboxState
@@ -89,7 +91,8 @@ func NewSandboxStateFromValue(v string) (*SandboxState, error) {
 	if ev.IsValid() {
 		return &ev, nil
 	} else {
-		return nil, fmt.Errorf("invalid value '%v' for SandboxState: valid values are %v", v, AllowedSandboxStateEnumValues)
+		enumValue := SANDBOXSTATE_UNKNOWN_DEFAULT_OPEN_API
+		return &enumValue, nil
 	}
 }
 
@@ -143,4 +146,3 @@ func (v *NullableSandboxState) UnmarshalJSON(src []byte) error {
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }
-

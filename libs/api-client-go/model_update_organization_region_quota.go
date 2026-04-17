@@ -21,14 +21,14 @@ var _ MappedNullable = &UpdateOrganizationRegionQuota{}
 
 // UpdateOrganizationRegionQuota struct for UpdateOrganizationRegionQuota
 type UpdateOrganizationRegionQuota struct {
-	TotalCpuQuota NullableFloat32 `json:"totalCpuQuota"`
-	TotalMemoryQuota NullableFloat32 `json:"totalMemoryQuota"`
-	TotalDiskQuota NullableFloat32 `json:"totalDiskQuota"`
-	MaxCpuPerSandbox NullableFloat32 `json:"maxCpuPerSandbox,omitempty"`
-	MaxMemoryPerSandbox NullableFloat32 `json:"maxMemoryPerSandbox,omitempty"`
-	MaxDiskPerSandbox NullableFloat32 `json:"maxDiskPerSandbox,omitempty"`
+	TotalCpuQuota                 NullableFloat32 `json:"totalCpuQuota"`
+	TotalMemoryQuota              NullableFloat32 `json:"totalMemoryQuota"`
+	TotalDiskQuota                NullableFloat32 `json:"totalDiskQuota"`
+	MaxCpuPerSandbox              NullableFloat32 `json:"maxCpuPerSandbox,omitempty"`
+	MaxMemoryPerSandbox           NullableFloat32 `json:"maxMemoryPerSandbox,omitempty"`
+	MaxDiskPerSandbox             NullableFloat32 `json:"maxDiskPerSandbox,omitempty"`
 	MaxDiskPerNonEphemeralSandbox NullableFloat32 `json:"maxDiskPerNonEphemeralSandbox,omitempty"`
-	AdditionalProperties map[string]interface{}
+	AdditionalProperties          map[string]interface{}
 }
 
 type _UpdateOrganizationRegionQuota UpdateOrganizationRegionQuota
@@ -163,6 +163,7 @@ func (o *UpdateOrganizationRegionQuota) HasMaxCpuPerSandbox() bool {
 func (o *UpdateOrganizationRegionQuota) SetMaxCpuPerSandbox(v float32) {
 	o.MaxCpuPerSandbox.Set(&v)
 }
+
 // SetMaxCpuPerSandboxNil sets the value for MaxCpuPerSandbox to be an explicit nil
 func (o *UpdateOrganizationRegionQuota) SetMaxCpuPerSandboxNil() {
 	o.MaxCpuPerSandbox.Set(nil)
@@ -205,6 +206,7 @@ func (o *UpdateOrganizationRegionQuota) HasMaxMemoryPerSandbox() bool {
 func (o *UpdateOrganizationRegionQuota) SetMaxMemoryPerSandbox(v float32) {
 	o.MaxMemoryPerSandbox.Set(&v)
 }
+
 // SetMaxMemoryPerSandboxNil sets the value for MaxMemoryPerSandbox to be an explicit nil
 func (o *UpdateOrganizationRegionQuota) SetMaxMemoryPerSandboxNil() {
 	o.MaxMemoryPerSandbox.Set(nil)
@@ -247,6 +249,7 @@ func (o *UpdateOrganizationRegionQuota) HasMaxDiskPerSandbox() bool {
 func (o *UpdateOrganizationRegionQuota) SetMaxDiskPerSandbox(v float32) {
 	o.MaxDiskPerSandbox.Set(&v)
 }
+
 // SetMaxDiskPerSandboxNil sets the value for MaxDiskPerSandbox to be an explicit nil
 func (o *UpdateOrganizationRegionQuota) SetMaxDiskPerSandboxNil() {
 	o.MaxDiskPerSandbox.Set(nil)
@@ -289,6 +292,7 @@ func (o *UpdateOrganizationRegionQuota) HasMaxDiskPerNonEphemeralSandbox() bool 
 func (o *UpdateOrganizationRegionQuota) SetMaxDiskPerNonEphemeralSandbox(v float32) {
 	o.MaxDiskPerNonEphemeralSandbox.Set(&v)
 }
+
 // SetMaxDiskPerNonEphemeralSandboxNil sets the value for MaxDiskPerNonEphemeralSandbox to be an explicit nil
 func (o *UpdateOrganizationRegionQuota) SetMaxDiskPerNonEphemeralSandboxNil() {
 	o.MaxDiskPerNonEphemeralSandbox.Set(nil)
@@ -300,7 +304,7 @@ func (o *UpdateOrganizationRegionQuota) UnsetMaxDiskPerNonEphemeralSandbox() {
 }
 
 func (o UpdateOrganizationRegionQuota) MarshalJSON() ([]byte, error) {
-	toSerialize,err := o.ToMap()
+	toSerialize, err := o.ToMap()
 	if err != nil {
 		return []byte{}, err
 	}
@@ -347,10 +351,10 @@ func (o *UpdateOrganizationRegionQuota) UnmarshalJSON(data []byte) (err error) {
 	err = json.Unmarshal(data, &allProperties)
 
 	if err != nil {
-		return err;
+		return err
 	}
 
-	for _, requiredProperty := range(requiredProperties) {
+	for _, requiredProperty := range requiredProperties {
 		if _, exists := allProperties[requiredProperty]; !exists {
 			return fmt.Errorf("no value given for required property %v", requiredProperty)
 		}
@@ -417,5 +421,3 @@ func (v *NullableUpdateOrganizationRegionQuota) UnmarshalJSON(src []byte) error 
 	v.isSet = true
 	return json.Unmarshal(src, &v.value)
 }
-
-
