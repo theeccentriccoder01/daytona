@@ -23,6 +23,7 @@ const STATE_PRIORITY_ORDER_ARRAY = [
   SandboxState.DESTROYED,
   SandboxState.PULLING_SNAPSHOT,
   SandboxState.UNKNOWN,
+  SandboxState.UNKNOWN_DEFAULT_OPEN_API,
 ] as const
 
 const STATE_COLOR_MAPPING = {
