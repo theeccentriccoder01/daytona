@@ -112,7 +112,7 @@ runs:
     - name: Install goimports
       if: inputs.install-goimports == 'true' && inputs.install-go == 'true'
       shell: bash
-      run: go install golang.org/x/tools/cmd/goimports@latest
+      run: go install golang.org/x/tools/cmd/goimports@v0.44.0
 
     - name: Get yarn cache directory
       if: inputs.run-yarn-install == 'true'
