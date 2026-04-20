@@ -242,12 +242,6 @@ func (es *EventDispatcher) Disconnect() {
 	es.disconnectLocked(true)
 }
 
-func (es *EventDispatcher) disconnect(permanent bool) {
-	es.mu.Lock()
-	defer es.mu.Unlock()
-	es.disconnectLocked(permanent)
-}
-
 func (es *EventDispatcher) disconnectLocked(permanent bool) {
 	select {
 	case <-es.closeCh:
