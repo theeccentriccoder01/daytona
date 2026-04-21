@@ -1,4 +1,4 @@
-// Copyright 2025 Daytona Platforms Inc.
+// Copyright Daytona Platforms Inc.
 // SPDX-License-Identifier: Apache-2.0
 
 package common
@@ -64,6 +64,9 @@ func (m *EventSubscriptionManager) Subscribe(resourceID string, handler SandboxE
 }
 
 func (m *EventSubscriptionManager) Refresh(subID string) bool {
+	if m == nil {
+		return false
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if m.closed {

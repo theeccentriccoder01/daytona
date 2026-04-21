@@ -277,7 +277,7 @@ class AsyncEventDispatcher:
                 if result is not None and asyncio.iscoroutine(result):
                     await result
             except Exception:
-                pass
+                logger.debug("Handler error for %s/%s", resource_id, event_name, exc_info=True)
 
     def _unsubscribe_resource(self, resource_id: str) -> None:
         if resource_id in self._listeners:
@@ -369,7 +369,6 @@ class SyncEventDispatcher:
         with self._lock:
             self._sio = sio
 
-        connected_event = threading.Event()
         error_holder: list[str] = []
         dispatcher = self
 
@@ -378,7 +377,6 @@ class SyncEventDispatcher:
             dispatcher._connected = True
             dispatcher._failed = False
             dispatcher._fail_error = None
-            connected_event.set()
 
         @sio.event  # type: ignore[misc]
         def disconnect() -> None:  # pyright: ignore[reportUnusedFunction]
@@ -390,7 +388,6 @@ class SyncEventDispatcher:
             dispatcher._failed = True
             dispatcher._fail_error = f"WebSocket connection failed: {data}"
             error_holder.append(str(data))
-            connected_event.set()
 
         try:
             # Re-register any events that were added before the socket was created
@@ -558,7 +555,7 @@ class SyncEventDispatcher:
             try:
                 handler(event_name, data)
             except Exception:
-                pass
+                logger.debug("Handler error for %s/%s", resource_id, event_name, exc_info=True)
 
     def _unsubscribe_resource_locked(self, resource_id: str) -> None:
         _ = self._listeners.pop(resource_id, None)

@@ -74,10 +74,12 @@ module Daytona
       end
 
       @ws.on :error do |_e|
-        client.instance_variable_get(:@mutex).synchronize do
+        was_connected = client.instance_variable_get(:@mutex).synchronize do
+          prev = client.instance_variable_get(:@connected)
           client.instance_variable_set(:@connected, false)
+          prev
         end
-        connected_queue.push(:error) unless client.connected?
+        connected_queue.push(:error) unless was_connected
       end
 
       @ws.on :close do
@@ -89,7 +91,11 @@ module Daytona
         end
         on_disconnect = client.instance_variable_get(:@on_disconnect)
         close_requested = client.instance_variable_get(:@close_requested)
-        on_disconnect&.call if was_connected && !close_requested
+        begin
+          on_disconnect&.call if was_connected && !close_requested
+        rescue StandardError
+          nil
+        end
       end
 
       # Wait for connection with timeout

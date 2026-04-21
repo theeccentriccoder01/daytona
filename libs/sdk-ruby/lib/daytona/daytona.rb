@@ -47,11 +47,7 @@ module Daytona
       @snapshots_api = DaytonaApiClient::SnapshotsApi.new(api_client)
       @snapshot = SnapshotService.new(snapshots_api:, object_storage_api:, default_region_id: config.target,
                                       otel_state:)
-      @event_dispatcher = nil
-      @subscription_manager = nil
-
       token = config.api_key || config.jwt_token
-      return unless token
 
       @event_dispatcher = EventDispatcher.new(
         api_url: config.api_url,

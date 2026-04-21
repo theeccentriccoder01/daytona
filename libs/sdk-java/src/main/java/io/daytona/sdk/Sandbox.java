@@ -4,6 +4,7 @@
 package io.daytona.sdk;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.daytona.api.client.api.SandboxApi;
 import io.daytona.api.client.model.CreateSandboxSnapshot;
 import io.daytona.api.client.model.ForkSandbox;
@@ -37,6 +38,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * safety net.
  */
 public class Sandbox {
+
+    private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
     private static final long POLL_SAFETY_INTERVAL_SECONDS = 1;
     private static final Set<String> STARTED_STATES = Collections.singleton("started");
@@ -561,8 +564,7 @@ public class Sandbox {
 
     private void updateFromJsonEvent(JsonNode node) {
         try {
-            io.daytona.api.client.model.Sandbox model = new com.fasterxml.jackson.databind.ObjectMapper()
-                    .treeToValue(node, io.daytona.api.client.model.Sandbox.class);
+            io.daytona.api.client.model.Sandbox model = OBJECT_MAPPER.treeToValue(node, io.daytona.api.client.model.Sandbox.class);
             if (model != null) {
                 updateFromModel(model);
             }

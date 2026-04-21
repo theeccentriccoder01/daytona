@@ -29,7 +29,6 @@ module Daytona
       @disconnect_generation = 0
       @reconnect_thread = nil
       @connect_thread = nil
-      @last_event_at = Time.now
       @reconnecting = false
       @connecting = false
       @close_requested = false
@@ -182,8 +181,6 @@ module Daytona
     end
 
     def handle_event(event_name, data)
-      @last_event_at = Time.now
-
       # Read registered_events under lock for thread safety
       registered = @mutex.synchronize { @registered_events.include?(event_name) }
       return unless registered

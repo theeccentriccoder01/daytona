@@ -1,4 +1,4 @@
-// Copyright 2025 Daytona Platforms Inc.
+// Copyright Daytona Platforms Inc.
 // SPDX-License-Identifier: Apache-2.0
 
 package common
@@ -73,6 +73,7 @@ type socketIOClient struct {
 	lastServerActivity time.Time // tracks ANY incoming server data
 	eventHandler       socketIOEventHandler
 	onDisconnect       func()
+	disconnectOnce     sync.Once
 	closeCh            chan struct{}
 	healthStopCh       chan struct{}
 	writemu            sync.Mutex // serializes WebSocket writes
@@ -101,10 +102,11 @@ func newSocketIOClient(cfg socketIOClientConfig) (*socketIOClient, error) {
 	}
 
 	c := &socketIOClient{
-		eventHandler: cfg.EventHandler,
-		onDisconnect: cfg.OnDisconnect,
-		closeCh:      make(chan struct{}),
-		healthStopCh: make(chan struct{}),
+		eventHandler:   cfg.EventHandler,
+		onDisconnect:   cfg.OnDisconnect,
+		disconnectOnce: sync.Once{},
+		closeCh:        make(chan struct{}),
+		healthStopCh:   make(chan struct{}),
 	}
 
 	wsURL, err := buildWebSocketURL(cfg.APIURL, cfg.OrganizationID)
@@ -270,9 +272,11 @@ func (c *socketIOClient) readLoop() {
 		c.connected = false
 		c.mu.Unlock()
 
-		if c.onDisconnect != nil {
-			c.onDisconnect()
-		}
+		c.disconnectOnce.Do(func() {
+			if c.onDisconnect != nil {
+				c.onDisconnect()
+			}
+		})
 	}()
 
 	for {
@@ -444,9 +448,11 @@ func (c *socketIOClient) healthMonitorLoop() {
 				c.mu.Lock()
 				c.connected = false
 				c.mu.Unlock()
-				if c.onDisconnect != nil {
-					c.onDisconnect()
-				}
+				c.disconnectOnce.Do(func() {
+					if c.onDisconnect != nil {
+						c.onDisconnect()
+					}
+				})
 				return
 			}
 		}
@@ -500,10 +506,12 @@ func (c *socketIOClient) Close() {
 
 	// Close WebSocket with proper close frame
 	if c.conn != nil {
+		c.writemu.Lock()
 		_ = c.conn.WriteMessage(
 			websocket.CloseMessage,
 			websocket.FormatCloseMessage(websocket.CloseNormalClosure, ""),
 		)
+		c.writemu.Unlock()
 		c.conn.Close()
 	}
 }

@@ -146,6 +146,17 @@ public class EventDispatcher {
 
             Socket sock = IO.socket(baseUri, builder.build());
 
+            synchronized (lock) {
+                if (closed) {
+                    sock.off();
+                    sock.disconnect();
+                    sock.close();
+                    connecting = false;
+                    return;
+                }
+                this.socket = sock;
+            }
+
             sock.on(Socket.EVENT_CONNECT, args -> {
                 synchronized (lock) {
                     connected = true;
@@ -171,10 +182,6 @@ public class EventDispatcher {
                     connected = false;
                 }
             });
-
-            synchronized (lock) {
-                this.socket = sock;
-            }
 
             sock.connect();
 

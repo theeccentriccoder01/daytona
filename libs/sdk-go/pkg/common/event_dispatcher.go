@@ -1,4 +1,4 @@
-// Copyright 2025 Daytona Platforms Inc.
+// Copyright Daytona Platforms Inc.
 // SPDX-License-Identifier: Apache-2.0
 
 package common
@@ -313,14 +313,7 @@ func (es *EventDispatcher) handleEvent(eventName string, data json.RawMessage) {
 		}
 
 	default:
-		var stateEvent SandboxStateEvent
-		if err := json.Unmarshal(data, &stateEvent); err != nil {
-			return
-		}
-		event = SandboxEvent{
-			Type:       SandboxEventStateUpdated,
-			StateEvent: &stateEvent,
-		}
+		return
 	}
 
 	es.dispatch(entityID, event)
