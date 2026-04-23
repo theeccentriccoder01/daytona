@@ -137,6 +137,7 @@ export class RunnerAdapterFactory {
         await adapter.init(runner)
         return adapter
       }
+      case '1':
       case '2': {
         const adapter = await this.moduleRef.create(RunnerAdapterV2)
         await adapter.init(runner)

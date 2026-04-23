@@ -4,8 +4,6 @@
  */
 
 import { Injectable, Logger } from '@nestjs/common'
-import { create, toJson } from '@bufbuild/protobuf'
-import { SnapshotSandboxPayloadSchema, ForkSandboxPayloadSchema, RegistrySchema } from '@daytona/runner-proto'
 import { InjectRepository } from '@nestjs/typeorm'
 import { Repository, IsNull, Not } from 'typeorm'
 import {
@@ -16,6 +14,7 @@ import {
   StartSandboxResponse,
   SnapshotDigestResponse,
 } from './runnerAdapter'
+import { JobPayloadFactory, createJobPayloadFactory } from '../job-factory/job-payload.factory'
 import { Runner } from '../entities/runner.entity'
 import { Sandbox } from '../entities/sandbox.entity'
 import { Job } from '../entities/job.entity'
@@ -27,26 +26,22 @@ import { JobStatus } from '../enums/job-status.enum'
 import { ResourceType } from '../enums/resource-type.enum'
 import { JobService } from '../services/job.service'
 import { SandboxRepository } from '../repositories/sandbox.repository'
-import {
-  CreateSandboxDTO,
-  CreateBackupDTO,
-  BuildSnapshotRequestDTO,
-  PullSnapshotRequestDTO,
-  UpdateNetworkSettingsDTO,
-  InspectSnapshotInRegistryRequest,
-  RecoverSandboxDTO,
-} from '@daytona/runner-api-client'
 import { SnapshotStateError } from '../errors/snapshot-state-error'
 
 /**
- * RunnerAdapterV2 implements RunnerAdapter for v2 runners.
+ * RunnerAdapterV2 implements RunnerAdapter for v1 and v2 runners.
  * Instead of making direct API calls to the runner, it creates jobs in the database
- * that the v2 runner polls and processes asynchronously.
+ * that the runner polls and processes asynchronously.
+ *
+ * Payloads are created by a version-aware JobPayloadFactory:
+ * - Runner API version '1': uses protobuf schemas (schemaVersion derived from proto package)
+ * - Runner API version '2': uses DTO-based payloads (schemaVersion = null)
  */
 @Injectable()
 export class RunnerAdapterV2 implements RunnerAdapter {
   private readonly logger = new Logger(RunnerAdapterV2.name)
   protected runner: Runner
+  private payloadFactory: JobPayloadFactory
 
   constructor(
     protected readonly sandboxRepository: SandboxRepository,
@@ -57,6 +52,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
 
   async init(runner: Runner): Promise<void> {
     this.runner = runner
+    this.payloadFactory = createJobPayloadFactory(runner.apiVersion)
   }
 
   async healthCheck(_signal?: AbortSignal): Promise<void> {
@@ -68,7 +64,6 @@ export class RunnerAdapterV2 implements RunnerAdapter {
   }
 
   async sandboxInfo(sandboxId: string): Promise<RunnerSandboxInfo> {
-    // Query the sandbox entity
     const sandbox = await this.sandboxRepository.findOne({
       where: { id: sandboxId },
     })
@@ -77,7 +72,6 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       throw new Error(`Sandbox ${sandboxId} not found`)
     }
 
-    // Query for any incomplete jobs for this sandbox to determine transitional state
     const incompleteJob = await this.jobRepository.findOne({
       where: {
         resourceType: ResourceType.SANDBOX,
@@ -91,12 +85,10 @@ export class RunnerAdapterV2 implements RunnerAdapter {
 
     let daemonVersion: string | undefined = undefined
 
-    // If there's an incomplete job, infer the transitional state from job type
     if (incompleteJob) {
       state = this.inferStateFromJob(incompleteJob, sandbox)
       daemonVersion = incompleteJob.getResultMetadata()?.daemonVersion
     } else {
-      // Look for latest job for this sandbox
       const latestJob = await this.jobRepository.findOne({
         where: {
           resourceType: ResourceType.SANDBOX,
@@ -119,7 +111,6 @@ export class RunnerAdapterV2 implements RunnerAdapter {
   }
 
   private inferStateFromJob(job: Job, sandbox: Sandbox): SandboxState {
-    // Map job types to transitional states
     switch (job.type) {
       case JobType.CREATE_SANDBOX:
         return job.status === JobStatus.COMPLETED ? SandboxState.STARTED : SandboxState.CREATING
@@ -130,7 +121,6 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       case JobType.DESTROY_SANDBOX:
         return job.status === JobStatus.COMPLETED ? SandboxState.DESTROYED : SandboxState.DESTROYING
       default:
-        // For other job types (backup, etc.), return current sandbox state
         return sandbox.state
     }
   }
@@ -144,39 +134,15 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     otelEndpoint?: string,
     skipStart?: boolean,
   ): Promise<StartSandboxResponse | undefined> {
-    const payload: CreateSandboxDTO = {
-      id: sandbox.id,
-      userId: sandbox.organizationId,
-      snapshot: snapshotRef,
-      osUser: sandbox.osUser,
-      cpuQuota: sandbox.cpu,
-      gpuQuota: sandbox.gpu,
-      memoryQuota: sandbox.mem,
-      storageQuota: sandbox.disk,
-      env: sandbox.env,
-      registry: registry
-        ? {
-            project: registry.project,
-            url: registry.url.replace(/^(https?:\/\/)/, ''),
-            username: registry.username,
-            password: registry.password,
-          }
-        : undefined,
-      entrypoint: entrypoint,
-      volumes: sandbox.volumes?.map((volume) => ({
-        volumeId: volume.volumeId,
-        mountPath: volume.mountPath,
-        subpath: volume.subpath,
-      })),
-      networkBlockAll: sandbox.networkBlockAll,
-      networkAllowList: sandbox.networkAllowList,
-      metadata: metadata,
-      authToken: sandbox.authToken,
-      otelEndpoint: otelEndpoint,
-      skipStart: skipStart,
-      organizationId: sandbox.organizationId,
-      regionId: sandbox.region,
-    }
+    const payload = this.payloadFactory.createSandboxPayload(
+      sandbox,
+      snapshotRef,
+      registry,
+      entrypoint,
+      metadata,
+      otelEndpoint,
+      skipStart,
+    )
 
     await this.jobService.createJob(
       null,
@@ -185,11 +151,11 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SANDBOX,
       sandbox.id,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created CREATE_SANDBOX job for sandbox ${sandbox.id} on runner ${this.runner.id}`)
 
-    // Daemon version will be set in the job result metadata
     return undefined
   }
 
@@ -198,77 +164,71 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     authToken: string,
     metadata?: { [key: string]: string },
   ): Promise<StartSandboxResponse | undefined> {
-    await this.jobService.createJob(null, JobType.START_SANDBOX, this.runner.id, ResourceType.SANDBOX, sandboxId, {
-      authToken,
-      metadata,
-    })
+    const payload = this.payloadFactory.startSandboxPayload(authToken, metadata)
+
+    await this.jobService.createJob(
+      null,
+      JobType.START_SANDBOX,
+      this.runner.id,
+      ResourceType.SANDBOX,
+      sandboxId,
+      payload,
+      this.payloadFactory.schemaVersion,
+    )
 
     this.logger.debug(`Created START_SANDBOX job for sandbox ${sandboxId} on runner ${this.runner.id}`)
 
-    // Daemon version will be set in the job result metadata
     return undefined
   }
 
   async stopSandbox(sandboxId: string, force?: boolean): Promise<void> {
-    await this.jobService.createJob(null, JobType.STOP_SANDBOX, this.runner.id, ResourceType.SANDBOX, sandboxId, {
-      force,
-    })
+    const payload = this.payloadFactory.stopSandboxPayload(force)
+
+    await this.jobService.createJob(
+      null,
+      JobType.STOP_SANDBOX,
+      this.runner.id,
+      ResourceType.SANDBOX,
+      sandboxId,
+      payload,
+      this.payloadFactory.schemaVersion,
+    )
 
     this.logger.debug(`Created STOP_SANDBOX job for sandbox ${sandboxId} on runner ${this.runner.id}`)
   }
 
   async destroySandbox(sandboxId: string): Promise<void> {
-    await this.jobService.createJob(null, JobType.DESTROY_SANDBOX, this.runner.id, ResourceType.SANDBOX, sandboxId)
+    await this.jobService.createJob(
+      null,
+      JobType.DESTROY_SANDBOX,
+      this.runner.id,
+      ResourceType.SANDBOX,
+      sandboxId,
+      undefined,
+      this.payloadFactory.schemaVersion,
+    )
 
     this.logger.debug(`Created DESTROY_SANDBOX job for sandbox ${sandboxId} on runner ${this.runner.id}`)
   }
 
   async recoverSandbox(sandbox: Sandbox): Promise<void> {
-    const recoverSandboxDTO: RecoverSandboxDTO = {
-      userId: sandbox.organizationId,
-      snapshot: sandbox.snapshot,
-      osUser: sandbox.osUser,
-      cpuQuota: sandbox.cpu,
-      gpuQuota: sandbox.gpu,
-      memoryQuota: sandbox.mem,
-      storageQuota: sandbox.disk,
-      env: sandbox.env,
-      volumes: sandbox.volumes?.map((volume) => ({
-        volumeId: volume.volumeId,
-        mountPath: volume.mountPath,
-        subpath: volume.subpath,
-      })),
-      networkBlockAll: sandbox.networkBlockAll,
-      networkAllowList: sandbox.networkAllowList,
-      errorReason: sandbox.errorReason,
-      backupErrorReason: sandbox.backupErrorReason,
-    }
+    const payload = this.payloadFactory.recoverSandboxPayload(sandbox)
+
     await this.jobService.createJob(
       null,
       JobType.RECOVER_SANDBOX,
       this.runner.id,
       ResourceType.SANDBOX,
       sandbox.id,
-      recoverSandboxDTO,
+      payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created RECOVER_SANDBOX job for sandbox ${sandbox.id} on runner ${this.runner.id}`)
   }
 
   async createBackup(sandbox: Sandbox, backupSnapshotName: string, registry?: DockerRegistry): Promise<void> {
-    const payload: CreateBackupDTO = {
-      snapshot: backupSnapshotName,
-      registry: undefined,
-    }
-
-    if (registry) {
-      payload.registry = {
-        project: registry.project,
-        url: registry.url.replace(/^(https?:\/\/)/, ''),
-        username: registry.username,
-        password: registry.password,
-      }
-    }
+    const payload = this.payloadFactory.createBackupPayload(backupSnapshotName, registry)
 
     await this.jobService.createJob(
       null,
@@ -277,6 +237,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SANDBOX,
       sandbox.id,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created CREATE_BACKUP job for sandbox ${sandbox.id} on runner ${this.runner.id}`)
@@ -289,31 +250,13 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     registry?: DockerRegistry,
     pushToInternalRegistry?: boolean,
   ): Promise<void> {
-    const payload: BuildSnapshotRequestDTO = {
-      snapshot: buildInfo.snapshotRef,
-      dockerfile: buildInfo.dockerfileContent,
-      organizationId: organizationId,
-      context: buildInfo.contextHashes,
-      pushToInternalRegistry: pushToInternalRegistry,
-    }
-
-    if (sourceRegistries) {
-      payload.sourceRegistries = sourceRegistries.map((sourceRegistry) => ({
-        project: sourceRegistry.project,
-        url: sourceRegistry.url.replace(/^(https?:\/\/)/, ''),
-        username: sourceRegistry.username,
-        password: sourceRegistry.password,
-      }))
-    }
-
-    if (registry) {
-      payload.registry = {
-        project: registry.project,
-        url: registry.url.replace(/^(https?:\/\/)/, ''),
-        username: registry.username,
-        password: registry.password,
-      }
-    }
+    const payload = this.payloadFactory.buildSnapshotPayload(
+      buildInfo,
+      organizationId,
+      sourceRegistries,
+      registry,
+      pushToInternalRegistry,
+    )
 
     await this.jobService.createJob(
       null,
@@ -322,6 +265,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SNAPSHOT,
       buildInfo.snapshotRef,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created BUILD_SNAPSHOT job for ${buildInfo.snapshotRef} on runner ${this.runner.id}`)
@@ -334,32 +278,13 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     destinationRef?: string,
     newTag?: string,
   ): Promise<void> {
-    const payload: PullSnapshotRequestDTO = {
-      snapshot: snapshotName,
+    const payload = this.payloadFactory.pullSnapshotPayload(
+      snapshotName,
+      registry,
+      destinationRegistry,
+      destinationRef,
       newTag,
-    }
-
-    if (registry) {
-      payload.registry = {
-        project: registry.project,
-        url: registry.url.replace(/^(https?:\/\/)/, ''),
-        username: registry.username,
-        password: registry.password,
-      }
-    }
-
-    if (destinationRegistry) {
-      payload.destinationRegistry = {
-        project: destinationRegistry.project,
-        url: destinationRegistry.url.replace(/^(https?:\/\/)/, ''),
-        username: destinationRegistry.username,
-        password: destinationRegistry.password,
-      }
-    }
-
-    if (destinationRef) {
-      payload.destinationRef = destinationRef
-    }
+    )
 
     await this.jobService.createJob(
       null,
@@ -368,20 +293,27 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SNAPSHOT,
       destinationRef || snapshotName,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created PULL_SNAPSHOT job for ${snapshotName} on runner ${this.runner.id}`)
   }
 
   async removeSnapshot(snapshotName: string): Promise<void> {
-    await this.jobService.createJob(null, JobType.REMOVE_SNAPSHOT, this.runner.id, ResourceType.SNAPSHOT, snapshotName)
+    await this.jobService.createJob(
+      null,
+      JobType.REMOVE_SNAPSHOT,
+      this.runner.id,
+      ResourceType.SNAPSHOT,
+      snapshotName,
+      undefined,
+      this.payloadFactory.schemaVersion,
+    )
 
     this.logger.debug(`Created REMOVE_SNAPSHOT job for ${snapshotName} on runner ${this.runner.id}`)
   }
 
   async snapshotExists(snapshotRef: string): Promise<boolean> {
-    // Find the latest job for this snapshot on this runner
-    // Do not include INSPECT_SNAPSHOT_IN_REGISTRY
     const latestJob = await this.jobRepository.findOne({
       where: [
         {
@@ -394,22 +326,18 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       order: { createdAt: 'DESC' },
     })
 
-    // If no job exists, snapshot doesn't exist
     if (!latestJob) {
       return false
     }
 
-    // If the latest job is a REMOVE_SNAPSHOT, the snapshot no longer exists
     if (latestJob.type === JobType.REMOVE_SNAPSHOT) {
       return false
     }
 
-    // If the latest job is PULL_SNAPSHOT or BUILD_SNAPSHOT, check if it completed successfully
     if (latestJob.type === JobType.PULL_SNAPSHOT || latestJob.type === JobType.BUILD_SNAPSHOT) {
       return latestJob.status === JobStatus.COMPLETED
     }
 
-    // For any other job type, snapshot doesn't exist
     return false
   }
 
@@ -458,17 +386,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
   }
 
   async inspectSnapshotInRegistry(snapshotName: string, registry?: DockerRegistry): Promise<SnapshotDigestResponse> {
-    const payload: InspectSnapshotInRegistryRequest = {
-      snapshot: snapshotName,
-      registry: registry
-        ? {
-            project: registry.project,
-            url: registry.url.replace(/^(https?:\/\/)/, ''),
-            username: registry.username,
-            password: registry.password,
-          }
-        : undefined,
-    }
+    const payload = this.payloadFactory.inspectSnapshotInRegistryPayload(snapshotName, registry)
 
     const job = await this.jobService.createJob(
       null,
@@ -477,6 +395,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SNAPSHOT,
       snapshotName,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created INSPECT_SNAPSHOT_IN_REGISTRY job for ${snapshotName} on runner ${this.runner.id}`)
@@ -508,11 +427,11 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     networkAllowList?: string,
     networkLimitEgress?: boolean,
   ): Promise<void> {
-    const payload: UpdateNetworkSettingsDTO = {
-      networkBlockAll: networkBlockAll,
-      networkAllowList: networkAllowList,
-      networkLimitEgress: networkLimitEgress,
-    }
+    const payload = this.payloadFactory.updateNetworkSettingsPayload(
+      networkBlockAll,
+      networkAllowList,
+      networkLimitEgress,
+    )
 
     await this.jobService.createJob(
       null,
@@ -521,6 +440,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SANDBOX,
       sandboxId,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(
@@ -529,13 +449,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
   }
 
   async forkSandbox(sourceSandboxId: string, newSandboxId: string): Promise<void> {
-    const payload = toJson(
-      ForkSandboxPayloadSchema,
-      create(ForkSandboxPayloadSchema, {
-        sourceSandboxId,
-        newSandboxId,
-      }),
-    ) as Record<string, unknown>
+    const payload = this.payloadFactory.forkSandboxPayload(sourceSandboxId, newSandboxId)
 
     await this.jobService.createJob(
       null,
@@ -544,6 +458,7 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SANDBOX,
       newSandboxId,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(
@@ -557,22 +472,12 @@ export class RunnerAdapterV2 implements RunnerAdapter {
     organizationId: string,
     registry?: DockerRegistry,
   ): Promise<void> {
-    const payload = toJson(
-      SnapshotSandboxPayloadSchema,
-      create(SnapshotSandboxPayloadSchema, {
-        sandboxId,
-        name: snapshotName,
-        organizationId,
-        registry: registry
-          ? create(RegistrySchema, {
-              url: registry.url.replace(/^(https?:\/\/)/, ''),
-              username: registry.username ?? undefined,
-              password: registry.password ?? undefined,
-              project: registry.project ?? undefined,
-            })
-          : undefined,
-      }),
-    ) as Record<string, unknown>
+    const payload = this.payloadFactory.createSnapshotFromSandboxPayload(
+      sandboxId,
+      snapshotName,
+      organizationId,
+      registry,
+    )
 
     await this.jobService.createJob(
       null,
@@ -581,17 +486,24 @@ export class RunnerAdapterV2 implements RunnerAdapter {
       ResourceType.SANDBOX,
       sandboxId,
       payload,
+      this.payloadFactory.schemaVersion,
     )
 
     this.logger.debug(`Created SNAPSHOT_SANDBOX job for sandbox ${sandboxId} on runner ${this.runner.id}`)
   }
 
   async resizeSandbox(sandboxId: string, cpu?: number, memory?: number, disk?: number): Promise<void> {
-    await this.jobService.createJob(null, JobType.RESIZE_SANDBOX, this.runner.id, ResourceType.SANDBOX, sandboxId, {
-      cpu,
-      memory,
-      disk,
-    })
+    const payload = this.payloadFactory.resizeSandboxPayload(cpu, memory, disk)
+
+    await this.jobService.createJob(
+      null,
+      JobType.RESIZE_SANDBOX,
+      this.runner.id,
+      ResourceType.SANDBOX,
+      sandboxId,
+      payload,
+      this.payloadFactory.schemaVersion,
+    )
 
     this.logger.debug(`Created RESIZE_SANDBOX job for sandbox ${sandboxId} on runner ${this.runner.id}`)
   }

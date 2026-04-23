@@ -13,6 +13,7 @@ import {
   UpdateDateColumn,
   VersionColumn,
 } from 'typeorm'
+import { parseProtoPayload, parseProtoResult } from '../job-factory/job-proto.utils'
 import { JobStatus } from '../enums/job-status.enum'
 import { JobType } from '../enums/job-type.enum'
 import { ResourceType } from '../enums/resource-type.enum'
@@ -86,6 +87,11 @@ export class Job {
 
   @Column({
     nullable: true,
+  })
+  schemaVersion: string | null
+
+  @Column({
+    nullable: true,
     type: 'text',
   })
   errorMessage: string | null
@@ -120,6 +126,7 @@ export class Job {
     resourceType: ResourceType
     resourceId: string
     payload?: string | null
+    schemaVersion?: string | null
     traceContext?: Record<string, string> | null
     errorMessage?: string | null
     startedAt?: Date | null
@@ -133,6 +140,7 @@ export class Job {
     this.resourceType = params.resourceType
     this.resourceId = params.resourceId
     this.payload = params.payload || null
+    this.schemaVersion = params.schemaVersion || null
     this.traceContext = params.traceContext || null
     this.errorMessage = params.errorMessage || null
     this.startedAt = params.startedAt || null
@@ -147,7 +155,11 @@ export class Job {
     }
 
     try {
-      return JSON.parse(this.payload)
+      const parsed = JSON.parse(this.payload)
+      if (this.schemaVersion != null) {
+        return (parseProtoPayload(this.type, parsed) ?? parsed) as T
+      }
+      return parsed
     } catch {
       return null
     }
@@ -159,7 +171,11 @@ export class Job {
     }
 
     try {
-      return JSON.parse(this.resultMetadata)
+      const parsed = JSON.parse(this.resultMetadata)
+      if (this.schemaVersion != null) {
+        return parseProtoResult(this.type, parsed) ?? parsed
+      }
+      return parsed
     } catch {
       return null
     }
