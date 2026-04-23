@@ -8,6 +8,7 @@ import io.daytona.sdk.exception.DaytonaBadRequestException;
 import io.daytona.sdk.exception.DaytonaConflictException;
 import io.daytona.sdk.exception.DaytonaException;
 import io.daytona.sdk.exception.DaytonaForbiddenException;
+import io.daytona.sdk.exception.DaytonaQuotaExceededException;
 import io.daytona.sdk.exception.DaytonaNotFoundException;
 import io.daytona.sdk.exception.DaytonaRateLimitException;
 import io.daytona.sdk.exception.DaytonaServerException;
@@ -59,6 +60,8 @@ final class ExceptionMapper {
                 return new DaytonaBadRequestException(message);
             case 401:
                 return new DaytonaAuthenticationException(message);
+            case 402:
+                return new DaytonaQuotaExceededException(message);
             case 403:
                 return new DaytonaForbiddenException(message);
             case 404:

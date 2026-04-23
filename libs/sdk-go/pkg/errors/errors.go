@@ -51,6 +51,22 @@ func NewDaytonaNotFoundError(message string, headers http.Header) *DaytonaNotFou
 	}
 }
 
+// DaytonaQuotaExceededError represents a quota exceeded error (402)
+type DaytonaQuotaExceededError struct {
+	*DaytonaError
+}
+
+func (e *DaytonaQuotaExceededError) Error() string {
+	return fmt.Sprintf("Quota exceeded: %s", e.Message)
+}
+
+// NewDaytonaQuotaExceededError creates a new DaytonaQuotaExceededError
+func NewDaytonaQuotaExceededError(message string, headers http.Header) *DaytonaQuotaExceededError {
+	return &DaytonaQuotaExceededError{
+		DaytonaError: NewDaytonaError(message, http.StatusPaymentRequired, headers),
+	}
+}
+
 // DaytonaRateLimitError represents a rate limit error (429)
 type DaytonaRateLimitError struct {
 	*DaytonaError
@@ -131,6 +147,8 @@ func ConvertAPIError(err error, httpResp *http.Response) error {
 
 	// Map status codes to SDK error types
 	switch statusCode {
+	case http.StatusPaymentRequired:
+		return NewDaytonaQuotaExceededError(message, headers)
 	case http.StatusNotFound:
 		return NewDaytonaNotFoundError(message, headers)
 	case http.StatusTooManyRequests:
@@ -191,6 +209,8 @@ func ConvertToolboxError(err error, httpResp *http.Response) error {
 
 	// Map status codes to SDK error types
 	switch statusCode {
+	case http.StatusPaymentRequired:
+		return NewDaytonaQuotaExceededError(message, headers)
 	case http.StatusNotFound:
 		return NewDaytonaNotFoundError(message, headers)
 	case http.StatusTooManyRequests:

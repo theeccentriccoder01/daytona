@@ -41,6 +41,7 @@ if TYPE_CHECKING:
         DaytonaConnectionError,
         DaytonaError,
         DaytonaNotFoundError,
+        DaytonaQuotaExceededError,
         DaytonaRateLimitError,
         DaytonaTimeoutError,
         DaytonaValidationError,
@@ -108,6 +109,7 @@ __all__ = [
     "DaytonaAuthenticationError",
     "DaytonaAuthorizationError",
     "DaytonaConflictError",
+    "DaytonaQuotaExceededError",
     "DaytonaValidationError",
     "DaytonaConnectionError",
 ]
@@ -161,6 +163,7 @@ _DYNAMIC_IMPORTS: dict[str, str] = {
     "DaytonaTimeoutError": "common.errors",
     "DaytonaAuthenticationError": "common.errors",
     "DaytonaAuthorizationError": "common.errors",
+    "DaytonaQuotaExceededError": "common.errors",
     "DaytonaConflictError": "common.errors",
     "DaytonaValidationError": "common.errors",
     "DaytonaConnectionError": "common.errors",

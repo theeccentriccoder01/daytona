@@ -33,6 +33,7 @@ export {
   DaytonaConnectionError,
   DaytonaError,
   DaytonaNotFoundError,
+  DaytonaQuotaExceededError,
   DaytonaRateLimitError,
   DaytonaTimeoutError,
   DaytonaValidationError,

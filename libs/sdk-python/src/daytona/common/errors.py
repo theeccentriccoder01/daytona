@@ -101,6 +101,19 @@ class DaytonaRateLimitError(DaytonaError):
     """
 
 
+class DaytonaQuotaExceededError(DaytonaError):
+    """Error for when a resource quota is exceeded (HTTP 402).
+
+    Example:
+        ```python
+        try:
+            daytona.create()
+        except DaytonaQuotaExceededError as exc:
+            print(exc.message)
+        ```
+    """
+
+
 class DaytonaConflictError(DaytonaError):
     """Error for when a resource conflict occurs (HTTP 409).
 
@@ -157,6 +170,7 @@ class DaytonaConnectionError(DaytonaError):
 STATUS_CODE_TO_ERROR: dict[int, type[DaytonaError]] = {
     400: DaytonaValidationError,
     401: DaytonaAuthenticationError,
+    402: DaytonaQuotaExceededError,
     403: DaytonaAuthorizationError,
     404: DaytonaNotFoundError,
     409: DaytonaConflictError,
