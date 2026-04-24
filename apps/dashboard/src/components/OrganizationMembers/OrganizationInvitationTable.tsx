@@ -3,27 +3,38 @@
  * SPDX-License-Identifier: AGPL-3.0
  */
 
-import { useMemo, useState } from 'react'
-import { MoreHorizontal } from 'lucide-react'
+import { CancelOrganizationInvitationDialog } from '@/components/OrganizationMembers/CancelOrganizationInvitationDialog'
+import { UpsertOrganizationAccessSheet } from '@/components/OrganizationMembers/UpsertOrganizationAccessSheet'
+import { Pagination } from '@/components/Pagination'
+import { SearchInput } from '@/components/SearchInput'
+import { Button } from '@/components/ui/button'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableEmptyState,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
+import { DEFAULT_PAGE_SIZE } from '@/constants/Pagination'
+import { cn } from '@/lib/utils'
+import { OrganizationInvitation, UpdateOrganizationInvitationRoleEnum } from '@daytona/api-client'
 import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { OrganizationInvitation, UpdateOrganizationInvitationRoleEnum } from '@daytona/api-client'
-import { Pagination } from '@/components/Pagination'
-import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { TableHeader, TableRow, TableHead, TableBody, TableCell, Table } from '@/components/ui/table'
-import { CancelOrganizationInvitationDialog } from '@/components/OrganizationMembers/CancelOrganizationInvitationDialog'
-import { UpsertOrganizationAccessSheet } from '@/components/OrganizationMembers/UpsertOrganizationAccessSheet'
-import { DEFAULT_PAGE_SIZE } from '@/constants/Pagination'
-import { cn } from '@/lib/utils'
-import { TableEmptyState } from '../TableEmptyState'
+import { MailPlus, MoreHorizontal } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 interface DataTableProps {
   data: OrganizationInvitation[]
@@ -45,6 +56,7 @@ export function OrganizationInvitationTable({
   pendingInvitationIds,
 }: DataTableProps) {
   const [sorting, setSorting] = useState<SortingState>([])
+  const [globalFilter, setGlobalFilter] = useState('')
   const [invitationToCancel, setInvitationToCancel] = useState<string | null>(null)
   const [isCancelDialogOpen, setIsCancelDialogOpen] = useState(false)
   const [invitationToUpdate, setInvitationToUpdate] = useState<OrganizationInvitation | null>(null)
@@ -102,30 +114,86 @@ export function OrganizationInvitationTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: (row, _columnId, filterValue) => {
+      const invitation = row.original
+      const searchValue = String(filterValue).toLowerCase()
+      const status = new Date(invitation.expiresAt) < new Date() ? 'expired' : 'pending'
+
+      return (
+        invitation.email.toLowerCase().includes(searchValue) ||
+        invitation.invitedBy.toLowerCase().includes(searchValue) ||
+        status.includes(searchValue)
+      )
+    },
     state: {
+      globalFilter,
       sorting,
     },
     initialState: {
       pagination: {
         pageSize: DEFAULT_PAGE_SIZE,
       },
+      columnPinning: {
+        right: ['actions'],
+      },
     },
   })
 
+  const isEmpty = !loadingData && table.getRowModel().rows.length === 0
+  const hasSearch = globalFilter.trim().length > 0
+
   return (
     <>
-      <div>
-        <div className="rounded-md border">
+      <div className="flex min-h-0 gap-3 flex-col">
+        <SearchInput
+          debounced
+          value={globalFilter}
+          onChange={(event) => {
+            setGlobalFilter(event.target.value)
+            table.setPageIndex(0)
+          }}
+          placeholder="Search by Email, Inviter, or Status"
+          containerClassName="max-w-sm"
+        />
+        <TableContainer
+          className={isEmpty ? 'min-h-64' : undefined}
+          empty={
+            isEmpty ? (
+              <TableEmptyState
+                overlay
+                colSpan={columns.length}
+                message={hasSearch ? 'No matching Invitations found.' : 'No Invitations found.'}
+                icon={<MailPlus className="h-5 w-5" />}
+                description={hasSearch ? undefined : 'No pending invitations for this organization.'}
+                action={
+                  hasSearch ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setGlobalFilter('')
+                        table.setPageIndex(0)
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : undefined
+          }
+        >
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
                     return (
-                      <TableHead key={header.id}>
+                      <TableHead key={header.id} sticky={header.column.getIsPinned() || undefined}>
                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>
                     )
@@ -135,11 +203,17 @@ export function OrganizationInvitationTable({
             </TableHeader>
             <TableBody>
               {loadingData ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="h-24 text-center">
-                    Loading...
-                  </TableCell>
-                </TableRow>
+                <>
+                  {Array.from({ length: DEFAULT_PAGE_SIZE }).map((_, i) => (
+                    <TableRow key={i} className="h-14">
+                      {table.getVisibleLeafColumns().map((column) => (
+                        <TableCell key={column.id} sticky={column.getIsPinned() || undefined}>
+                          <Skeleton className="h-4 w-3/4" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </>
               ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
@@ -150,17 +224,17 @@ export function OrganizationInvitationTable({
                     })}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                      <TableCell key={cell.id} sticky={cell.column.getIsPinned() || undefined}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
                     ))}
                   </TableRow>
                 ))
-              ) : (
-                <TableEmptyState colSpan={columns.length} message="No Invitations found." />
-              )}
+              ) : null}
             </TableBody>
           </Table>
-        </div>
-        <Pagination table={table} className="mt-4" entityName="Invitations" />
+        </TableContainer>
+        <Pagination table={table} entityName="Invitations" />
       </div>
 
       {invitationToUpdate && (
@@ -232,6 +306,9 @@ const getColumns = ({
     },
     {
       id: 'actions',
+      size: 48,
+      minSize: 48,
+      maxSize: 48,
       cell: ({ row }) => {
         const isExpired = new Date(row.original.expiresAt) < new Date()
         if (isExpired) {

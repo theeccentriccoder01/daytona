@@ -5,10 +5,22 @@
 
 import { DeleteOrganizationRoleDialog } from '@/components/OrganizationRoles/DeleteOrganizationRoleDialog'
 import { UpdateOrganizationRoleDialog } from '@/components/OrganizationRoles/UpdateOrganizationRoleDialog'
+import { PageFooterPortal } from '@/components/PageLayout'
 import { Pagination } from '@/components/Pagination'
+import { SearchInput } from '@/components/SearchInput'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableEmptyState,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { DEFAULT_PAGE_SIZE } from '@/constants/Pagination'
 import { OrganizationRole, OrganizationRolePermissionsEnum } from '@daytona/api-client'
@@ -16,14 +28,14 @@ import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   SortingState,
   useReactTable,
 } from '@tanstack/react-table'
-import { MoreHorizontal } from 'lucide-react'
+import { MoreHorizontal, Shield } from 'lucide-react'
 import { useState } from 'react'
-import { TableEmptyState } from '../TableEmptyState'
 
 interface DataTableProps {
   data: OrganizationRole[]
@@ -46,6 +58,7 @@ export function OrganizationRoleTable({
   loadingRoleAction,
 }: DataTableProps) {
   const [sorting, setSorting] = useState<SortingState>([])
+  const [globalFilter, setGlobalFilter] = useState('')
   const [roleToDelete, setRoleToDelete] = useState<string | null>(null)
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false)
   const [roleToUpdate, setRoleToUpdate] = useState<OrganizationRole | null>(null)
@@ -66,18 +79,37 @@ export function OrganizationRoleTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: (row, _columnId, filterValue) => {
+      const role = row.original
+      const searchValue = String(filterValue).toLowerCase()
+
+      return (
+        role.name.toLowerCase().includes(searchValue) ||
+        role.description.toLowerCase().includes(searchValue) ||
+        role.permissions.some((permission) => permission.toLowerCase().includes(searchValue))
+      )
+    },
     state: {
+      globalFilter,
       sorting,
     },
     initialState: {
       pagination: {
         pageSize: DEFAULT_PAGE_SIZE,
       },
+      columnPinning: {
+        right: ['actions'],
+      },
     },
   })
+
+  const isEmpty = !loadingData && table.getRowModel().rows.length === 0
+  const hasSearch = globalFilter.trim().length > 0
 
   const handleUpdateRole = async (
     name: string,
@@ -109,15 +141,53 @@ export function OrganizationRoleTable({
 
   return (
     <>
-      <div>
-        <div className="rounded-md border">
+      <div className="flex min-h-0 flex-1 flex-col pt-2">
+        <div className="mb-3">
+          <SearchInput
+            debounced
+            value={globalFilter}
+            onChange={(event) => {
+              setGlobalFilter(event.target.value)
+              table.setPageIndex(0)
+            }}
+            placeholder="Search by Name, Description, or Permission"
+            containerClassName="max-w-sm"
+          />
+        </div>
+        <TableContainer
+          className={isEmpty ? 'min-h-[26rem]' : undefined}
+          empty={
+            isEmpty ? (
+              <TableEmptyState
+                overlay
+                colSpan={columns.length}
+                message={hasSearch ? 'No matching Roles found.' : 'No Roles found.'}
+                icon={<Shield className="h-5 w-5" />}
+                description={hasSearch ? undefined : 'Create custom roles to manage permissions in your organization.'}
+                action={
+                  hasSearch ? (
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        setGlobalFilter('')
+                        table.setPageIndex(0)
+                      }}
+                    >
+                      Clear filters
+                    </Button>
+                  ) : undefined
+                }
+              />
+            ) : undefined
+          }
+        >
           <Table>
             <TableHeader>
               {table.getHeaderGroups().map((headerGroup) => (
                 <TableRow key={headerGroup.id}>
                   {headerGroup.headers.map((header) => {
                     return (
-                      <TableHead key={header.id}>
+                      <TableHead key={header.id} sticky={header.column.getIsPinned() || undefined}>
                         {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                       </TableHead>
                     )
@@ -127,11 +197,17 @@ export function OrganizationRoleTable({
             </TableHeader>
             <TableBody>
               {loadingData ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="h-24 text-center">
-                    Loading...
-                  </TableCell>
-                </TableRow>
+                <>
+                  {Array.from({ length: DEFAULT_PAGE_SIZE }).map((_, i) => (
+                    <TableRow key={i} className="h-14">
+                      {table.getVisibleLeafColumns().map((column) => (
+                        <TableCell key={column.id} sticky={column.getIsPinned() || undefined}>
+                          <Skeleton className="h-4 w-3/4" />
+                        </TableCell>
+                      ))}
+                    </TableRow>
+                  ))}
+                </>
               ) : table.getRowModel().rows?.length ? (
                 table.getRowModel().rows.map((row) => (
                   <TableRow
@@ -140,17 +216,19 @@ export function OrganizationRoleTable({
                     className={loadingRoleAction[row.original.id] ? 'opacity-50 pointer-events-none' : ''}
                   >
                     {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                      <TableCell key={cell.id} sticky={cell.column.getIsPinned() || undefined}>
+                        {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                      </TableCell>
                     ))}
                   </TableRow>
                 ))
-              ) : (
-                <TableEmptyState colSpan={columns.length} message="No Roles found." />
-              )}
+              ) : null}
             </TableBody>
           </Table>
-        </div>
-        <Pagination table={table} className="mt-4" entityName="Roles" />
+        </TableContainer>
+        <PageFooterPortal>
+          <Pagination table={table} entityName="Roles" />
+        </PageFooterPortal>
       </div>
 
       {roleToUpdate && (
@@ -238,6 +316,9 @@ const getColumns = ({
     },
     {
       id: 'actions',
+      size: 48,
+      minSize: 48,
+      maxSize: 48,
       cell: ({ row }) => {
         if (row.original.isGlobal) {
           return null

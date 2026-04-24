@@ -8,7 +8,7 @@ import { RoutePath } from '@/enums/RoutePath'
 import { useRegions } from '@/hooks/useRegions'
 import { SandboxState } from '@daytona/api-client'
 import { useFeatureFlagEnabled } from 'posthog-js/react'
-import { Terminal, MoreVertical, Play, Square, Loader2, Wrench } from 'lucide-react'
+import { Terminal, MoreHorizontal, Play, Square, Loader2, Wrench } from 'lucide-react'
 import { generatePath, useNavigate } from 'react-router-dom'
 import { Button } from '../ui/button'
 import {
@@ -235,7 +235,7 @@ export function SandboxTableActions({
         <DropdownMenuTrigger asChild>
           <Button variant="outline" className="h-7 w-7 p-0 text-muted-foreground">
             <span className="sr-only">Open menu</span>
-            <MoreVertical />
+            <MoreHorizontal />
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">

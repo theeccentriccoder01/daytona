@@ -3,12 +3,22 @@
  * SPDX-License-Identifier: AGPL-3.0
  */
 
-import { DebouncedInput } from '@/components/DebouncedInput'
 import { Pagination } from '@/components/Pagination'
-import { TableEmptyState } from '@/components/TableEmptyState'
+import { SearchInput } from '@/components/SearchInput'
+import { PageFooterPortal } from '@/components/PageLayout'
 import { DataTableFacetedFilter } from '@/components/ui/data-table-faceted-filter'
+import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableEmptyState,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table'
 import { DEFAULT_PAGE_SIZE } from '@/constants/Pagination'
 import {
   ColumnFiltersState,
@@ -71,6 +81,9 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
       pagination: {
         pageSize: DEFAULT_PAGE_SIZE,
       },
+      columnPinning: {
+        right: ['actions'],
+      },
     },
     meta: {
       endpointEvents: {
@@ -78,6 +91,9 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
       },
     },
   })
+
+  const isEmpty = !loading && table.getRowModel().rows.length === 0
+  const hasFilters = globalFilter.trim().length > 0 || columnFilters.length > 0
 
   const handleRowClick = useCallback((index: number) => {
     setSelectedEventIndex(index)
@@ -99,13 +115,14 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
   )
 
   return (
-    <div>
-      <div className="flex items-center mb-4">
-        <DebouncedInput
+    <div className="flex min-h-0 flex-1 flex-col gap-3">
+      <div className="flex items-center">
+        <SearchInput
+          debounced
           value={globalFilter ?? ''}
-          onChange={(value) => setGlobalFilter(String(value))}
+          onChange={(event) => setGlobalFilter(event.target.value)}
           placeholder="Search by Event Type, Message ID, or Status"
-          className="max-w-sm mr-4"
+          containerClassName="mr-4 max-w-sm"
         />
         {table.getColumn('eventType') && (
           <DataTableFacetedFilter
@@ -119,8 +136,42 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
           <DataTableFacetedFilter column={table.getColumn('status')} title="Status" options={statusOptions} />
         )}
       </div>
-      <div className="rounded-md">
-        <Table style={{ tableLayout: 'fixed', width: '100%' }}>
+      <TableContainer
+        className={isEmpty ? 'min-h-[26rem]' : undefined}
+        empty={
+          isEmpty ? (
+            <TableEmptyState
+              overlay
+              colSpan={columns.length}
+              message={hasFilters ? 'No matching events found.' : 'No events found.'}
+              icon={<Mail className="size-8" />}
+              description={
+                hasFilters ? undefined : (
+                  <div className="space-y-2">
+                    <p>Events will appear here when webhooks are triggered.</p>
+                  </div>
+                )
+              }
+              action={
+                hasFilters ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setGlobalFilter('')
+                      table.resetColumnFilters()
+                      table.setPageIndex(0)
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : undefined
+        }
+        style={{ tableLayout: 'fixed', width: '100%' }}
+      >
+        <Table>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (
               <TableRow key={headerGroup.id}>
@@ -129,9 +180,8 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
                     <TableHead
                       className="px-2"
                       key={header.id}
-                      style={{
-                        width: `${header.column.getSize()}px`,
-                      }}
+                      style={{ width: `${header.column.getSize()}px` }}
+                      sticky={header.column.getIsPinned() || undefined}
                     >
                       {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
                     </TableHead>
@@ -143,10 +193,10 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
           <TableBody>
             {loading ? (
               <>
-                {Array.from(new Array(5)).map((_, i) => (
+                {Array.from({ length: DEFAULT_PAGE_SIZE }).map((_, i) => (
                   <TableRow key={i}>
                     {table.getVisibleLeafColumns().map((column) => (
-                      <TableCell key={column.id} className="px-2">
+                      <TableCell key={column.id} className="px-2" sticky={column.getIsPinned() || undefined}>
                         <Skeleton className="h-4 w-10/12" />
                       </TableCell>
                     ))}
@@ -176,28 +226,20 @@ export function EndpointEventsTable({ data, loading, onReplay }: EndpointEventsT
                       style={{
                         width: `${cell.column.getSize()}px`,
                       }}
+                      sticky={cell.column.getIsPinned() || undefined}
                     >
                       {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
                   ))}
                 </TableRow>
               ))
-            ) : (
-              <TableEmptyState
-                colSpan={columns.length}
-                message="No events found."
-                icon={<Mail className="size-8" />}
-                description={
-                  <div className="space-y-2">
-                    <p>Events will appear here when webhooks are triggered.</p>
-                  </div>
-                }
-              />
-            )}
+            ) : null}
           </TableBody>
         </Table>
-      </div>
-      <Pagination table={table} className="mt-4" entityName="Events" />
+      </TableContainer>
+      <PageFooterPortal>
+        <Pagination table={table} entityName="Events" />
+      </PageFooterPortal>
       <EventDetailsSheet
         event={selectedEventIndex !== null ? (table.getRowModel().rows[selectedEventIndex]?.original ?? null) : null}
         open={sheetOpen}

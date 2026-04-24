@@ -4,11 +4,12 @@
  */
 
 import { useState } from 'react'
-import { Check, X } from 'lucide-react'
+import { Check, MailPlus, X } from 'lucide-react'
 import {
   ColumnDef,
   flexRender,
   getCoreRowModel,
+  getFilteredRowModel,
   getPaginationRowModel,
   getSortedRowModel,
   SortingState,
@@ -16,11 +17,22 @@ import {
 } from '@tanstack/react-table'
 import { OrganizationInvitation } from '@daytona/api-client'
 import { Pagination } from '@/components/Pagination'
+import { PageFooterPortal } from '@/components/PageLayout'
+import { SearchInput } from '@/components/SearchInput'
 import { Button } from '@/components/ui/button'
-import { TableHeader, TableRow, TableHead, TableBody, TableCell, Table } from '@/components/ui/table'
+import { Skeleton } from '@/components/ui/skeleton'
+import {
+  TableHeader,
+  TableRow,
+  TableHead,
+  TableBody,
+  TableCell,
+  Table,
+  TableContainer,
+  TableEmptyState,
+} from '@/components/ui/table'
 import { DeclineOrganizationInvitationDialog } from '@/components/UserOrganizationInvitations/DeclineOrganizationInvitationDialog'
 import { DEFAULT_PAGE_SIZE } from '@/constants/Pagination'
-import { TableEmptyState } from '../TableEmptyState'
 
 interface DataTableProps {
   data: OrganizationInvitation[]
@@ -38,6 +50,7 @@ export function UserOrganizationInvitationTable({
   loadingInvitationAction,
 }: DataTableProps) {
   const [sorting, setSorting] = useState<SortingState>([])
+  const [globalFilter, setGlobalFilter] = useState('')
   const [invitationToDecline, setInvitationToDecline] = useState<OrganizationInvitation | null>(null)
   const [isDeclineDialogOpen, setIsDeclineDialogOpen] = useState(false)
 
@@ -64,64 +77,127 @@ export function UserOrganizationInvitationTable({
     data,
     columns,
     getCoreRowModel: getCoreRowModel(),
+    getFilteredRowModel: getFilteredRowModel(),
     getPaginationRowModel: getPaginationRowModel(),
     onSortingChange: setSorting,
     getSortedRowModel: getSortedRowModel(),
+    onGlobalFilterChange: setGlobalFilter,
+    globalFilterFn: (row, _columnId, filterValue) => {
+      const invitation = row.original
+      const searchValue = String(filterValue).toLowerCase()
+
+      return (
+        invitation.organizationName.toLowerCase().includes(searchValue) ||
+        invitation.invitedBy.toLowerCase().includes(searchValue) ||
+        new Date(invitation.expiresAt).toLocaleDateString().toLowerCase().includes(searchValue)
+      )
+    },
     state: {
+      globalFilter,
       sorting,
     },
     initialState: {
       pagination: {
         pageSize: DEFAULT_PAGE_SIZE,
       },
+      columnPinning: {
+        right: ['actions'],
+      },
     },
   })
 
+  const isEmpty = !loadingData && table.getRowModel().rows.length === 0
+  const hasSearch = globalFilter.trim().length > 0
+
   return (
-    <>
-      <div>
-        <div className="rounded-md border">
-          <Table>
-            <TableHeader>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <TableRow key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => {
-                    return (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                      </TableHead>
-                    )
-                  })}
-                </TableRow>
-              ))}
-            </TableHeader>
-            <TableBody>
-              {loadingData ? (
-                <TableRow>
-                  <TableCell colSpan={columns.length} className="h-24 text-center">
-                    Loading...
-                  </TableCell>
-                </TableRow>
-              ) : table.getRowModel().rows?.length ? (
-                table.getRowModel().rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    data-state={row.getIsSelected() && 'selected'}
-                    className={`h-14 ${loadingInvitationAction[row.original.id] ? 'opacity-50 pointer-events-none' : ''}`}
+    <div className="flex min-h-0 flex-1 flex-col pt-2">
+      <div className="mb-3">
+        <SearchInput
+          debounced
+          value={globalFilter}
+          onChange={(event) => {
+            setGlobalFilter(event.target.value)
+            table.setPageIndex(0)
+          }}
+          placeholder="Search by Organization or Inviter"
+          containerClassName="max-w-sm"
+        />
+      </div>
+      <TableContainer
+        className={isEmpty ? 'min-h-64' : undefined}
+        empty={
+          isEmpty ? (
+            <TableEmptyState
+              overlay
+              colSpan={columns.length}
+              message={hasSearch ? 'No matching Invitations found.' : 'No Invitations found.'}
+              icon={<MailPlus className="h-5 w-5" />}
+              description={hasSearch ? undefined : 'You have no pending organization invitations.'}
+              action={
+                hasSearch ? (
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      setGlobalFilter('')
+                      table.setPageIndex(0)
+                    }}
                   >
-                    {row.getVisibleCells().map((cell) => (
-                      <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    Clear filters
+                  </Button>
+                ) : undefined
+              }
+            />
+          ) : undefined
+        }
+      >
+        <Table>
+          <TableHeader>
+            {table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  return (
+                    <TableHead key={header.id} sticky={header.column.getIsPinned() || undefined}>
+                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
+          </TableHeader>
+          <TableBody>
+            {loadingData ? (
+              <>
+                {Array.from({ length: DEFAULT_PAGE_SIZE }).map((_, i) => (
+                  <TableRow key={i} className="h-14">
+                    {table.getVisibleLeafColumns().map((column) => (
+                      <TableCell key={column.id} sticky={column.getIsPinned() || undefined}>
+                        <Skeleton className="h-4 w-3/4" />
+                      </TableCell>
                     ))}
                   </TableRow>
-                ))
-              ) : (
-                <TableEmptyState colSpan={columns.length} message="No Invitations found." />
-              )}
-            </TableBody>
-          </Table>
-        </div>
-        <Pagination table={table} className="mt-4" entityName="Invitations" />
-      </div>
+                ))}
+              </>
+            ) : table.getRowModel().rows?.length ? (
+              table.getRowModel().rows.map((row) => (
+                <TableRow
+                  key={row.id}
+                  data-state={row.getIsSelected() && 'selected'}
+                  className={`h-14 ${loadingInvitationAction[row.original.id] ? 'opacity-50 pointer-events-none' : ''}`}
+                >
+                  {row.getVisibleCells().map((cell) => (
+                    <TableCell key={cell.id} sticky={cell.column.getIsPinned() || undefined}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))
+            ) : null}
+          </TableBody>
+        </Table>
+      </TableContainer>
+      <PageFooterPortal>
+        <Pagination table={table} entityName="Invitations" />
+      </PageFooterPortal>
 
       {invitationToDecline && (
         <DeclineOrganizationInvitationDialog
@@ -136,7 +212,7 @@ export function UserOrganizationInvitationTable({
           loading={loadingInvitationAction[invitationToDecline.id]}
         />
       )}
-    </>
+    </div>
   )
 }
 
@@ -165,6 +241,9 @@ const getColumns = ({
     },
     {
       id: 'actions',
+      size: 80,
+      minSize: 80,
+      maxSize: 80,
       cell: ({ row }) => {
         return (
           <div className="flex justify-end gap-2">
