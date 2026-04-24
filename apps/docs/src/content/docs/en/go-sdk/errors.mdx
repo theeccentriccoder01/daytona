@@ -20,6 +20,9 @@ import "github.com/daytonaio/daytona/libs/sdk-go/pkg/errors"
 - [type DaytonaNotFoundError](<#DaytonaNotFoundError>)
   - [func NewDaytonaNotFoundError\(message string, headers http.Header\) \*DaytonaNotFoundError](<#NewDaytonaNotFoundError>)
   - [func \(e \*DaytonaNotFoundError\) Error\(\) string](<#DaytonaNotFoundError.Error>)
+- [type DaytonaQuotaExceededError](<#DaytonaQuotaExceededError>)
+  - [func NewDaytonaQuotaExceededError\(message string, headers http.Header\) \*DaytonaQuotaExceededError](<#NewDaytonaQuotaExceededError>)
+  - [func \(e \*DaytonaQuotaExceededError\) Error\(\) string](<#DaytonaQuotaExceededError.Error>)
 - [type DaytonaRateLimitError](<#DaytonaRateLimitError>)
   - [func NewDaytonaRateLimitError\(message string, headers http.Header\) \*DaytonaRateLimitError](<#NewDaytonaRateLimitError>)
   - [func \(e \*DaytonaRateLimitError\) Error\(\) string](<#DaytonaRateLimitError.Error>)
@@ -102,6 +105,35 @@ NewDaytonaNotFoundError creates a new DaytonaNotFoundError
 
 ```go
 func (e *DaytonaNotFoundError) Error() string
+```
+
+
+
+<a name="DaytonaQuotaExceededError"></a>
+## type DaytonaQuotaExceededError
+
+DaytonaQuotaExceededError represents a quota exceeded error \(402\)
+
+```go
+type DaytonaQuotaExceededError struct {
+    *DaytonaError
+}
+```
+
+<a name="NewDaytonaQuotaExceededError"></a>
+### func NewDaytonaQuotaExceededError
+
+```go
+func NewDaytonaQuotaExceededError(message string, headers http.Header) *DaytonaQuotaExceededError
+```
+
+NewDaytonaQuotaExceededError creates a new DaytonaQuotaExceededError
+
+<a name="DaytonaQuotaExceededError.Error"></a>
+### func \(\*DaytonaQuotaExceededError\) Error
+
+```go
+func (e *DaytonaQuotaExceededError) Error() string
 ```
 
 

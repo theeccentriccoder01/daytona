@@ -282,6 +282,7 @@ try {
 - `DaytonaRateLimitError`
 - `DaytonaAuthenticationError`
 - `DaytonaAuthorizationError`
+- `DaytonaQuotaExceededError`
 - `DaytonaConflictError`
 - `DaytonaValidationError`
 - `DaytonaTimeoutError`
@@ -372,6 +373,66 @@ new DaytonaNotFoundError(
 **Returns**:
 
 - `DaytonaNotFoundError`
+
+##### Inherited from
+
+`DaytonaError`.`constructor`
+## DaytonaQuotaExceededError
+
+Error thrown when a resource quota is exceeded (HTTP 402).
+
+**Properties**:
+
+- `errorCode?` _string_ - Machine-readable error code if available
+    - _Inherited from_: `DaytonaError.errorCode`
+- `headers?` _AxiosHeaders_ - Response headers if available
+    - _Inherited from_: `DaytonaError.headers`
+- `statusCode?` _number_ - HTTP status code if available
+    
+    - _Inherited from_: `DaytonaError.statusCode`
+
+
+
+
+**Example:**
+
+```ts
+try {
+  await daytona.create()
+} catch (error) {
+  if (error instanceof DaytonaQuotaExceededError) {
+    console.log(error.message)
+  }
+}
+```
+
+**Extends:**
+
+- `DaytonaError`
+
+### Constructors
+
+#### new DaytonaQuotaExceededError()
+
+```ts
+new DaytonaQuotaExceededError(
+   message: string, 
+   statusCode?: number, 
+   headers?: AxiosHeaders, 
+   errorCode?: string): DaytonaQuotaExceededError
+```
+
+**Parameters**:
+
+- `message` _string_
+- `statusCode?` _number_
+- `headers?` _AxiosHeaders_
+- `errorCode?` _string_
+
+
+**Returns**:
+
+- `DaytonaQuotaExceededError`
 
 ##### Inherited from
 

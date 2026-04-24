@@ -117,6 +117,23 @@ except DaytonaRateLimitError as exc:
     print(exc.error_code)
 ```
 
+## DaytonaQuotaExceededError
+
+```python
+class DaytonaQuotaExceededError(DaytonaError)
+```
+
+Error for when a resource quota is exceeded (HTTP 402).
+
+**Example**:
+
+```python
+try:
+    daytona.create()
+except DaytonaQuotaExceededError as exc:
+    print(exc.message)
+```
+
 ## DaytonaConflictError
 
 ```python
